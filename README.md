@@ -19,7 +19,8 @@ Usage
 
 - Open the Godot Editor and open the scene containing the nodes you want to convert
 - When the plugin is activated, a new button will appear in the main viewport's toolbar, in `2D` mode.
-- Select the root node of the branch you want to convert
+- Select the root node of the branch you want to convert.
+- If you notice a lack of certain nodes in the generated code: ensure you have selected the correct node, and then reconvert.
 - Click the `Convert to Engine Code` button
 - This will open a popup window with the generated code. It may be pasted in the constructor of the root node's C++ class, and will build a copy of the selected node and all its children.
 - You may want to adjust a few things in the generated code:
