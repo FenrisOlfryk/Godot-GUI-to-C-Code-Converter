@@ -1,4 +1,4 @@
-tool
+@tool
 extends EditorPlugin
 
 const Converter = preload("./converter.gd")
@@ -10,13 +10,13 @@ var _conversion_dialog = null
 
 func _enter_tree():
 	_convert_button = Button.new()
-	_convert_button.text = "Convert to engine code"
-	_convert_button.connect("pressed", self, "_on_ConvertToEngineCode_pressed")
+	_convert_button.text = "Convert to Engine Code"
+	_convert_button.connect("pressed", _on_ConvertToEngineCode_pressed)
 	add_control_to_container(EditorPlugin.CONTAINER_CANVAS_EDITOR_MENU, _convert_button)
 
 	var base_control = get_editor_interface().get_base_control()
 
-	_conversion_dialog = ConversionDialogScene.instance()
+	_conversion_dialog = ConversionDialogScene.instantiate()
 	base_control.add_child(_conversion_dialog)
 
 
@@ -41,4 +41,3 @@ func _on_ConvertToEngineCode_pressed():
 	var code := converter.convert_branch(node)
 	_conversion_dialog.set_code(code)
 	_conversion_dialog.popup_centered_ratio()
-
