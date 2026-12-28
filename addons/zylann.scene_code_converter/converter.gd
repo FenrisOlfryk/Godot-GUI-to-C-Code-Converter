@@ -10,7 +10,7 @@ func convert_branch(root: Node) -> String:
 	_lines.clear()
 	_process_node(root, root)
 	var del : String = "\n"
-	var code := del.join(PackedStringArray(_lines))		# Updated to use PackedStringArray
+	var code := del.join(PackedStringArray(_lines))		# Updated to use PackedStringArray. 
 	return code
 	
 func _process_node(node: Node, root: Node) -> Dictionary:
@@ -25,8 +25,9 @@ func _process_node(node: Node, root: Node) -> Dictionary:
 			var i = 1
 			while incremented_name in _vars:
 				i += 1
-				incremented_name = str(var_name, i)
-			var_name = incremented_name
+				# If name ends in number, underscore to disambiguate it without making a double digit number.
+				incremented_name = str(var_name, "_", i)
+			var_name = incremented_name		
 		_vars.append(var_name)
 	
 	# Create the node in a variable if necessary
@@ -36,8 +37,19 @@ func _process_node(node: Node, root: Node) -> Dictionary:
 		_lines.append(str(klass_name, " *", var_name, " = memnew(", klass_name, ");"))
 	
 	# Ignore properties which are sometimes overriden by other factors
-	# I am confident Control no longer has a margin property, but I'm not going to remove this just in case
-	var ignored_properties := []
+
+	var ignored_properties := [
+		"grow_horizontal",
+		"grow_vertical",
+		"layout_mode",
+		"texture",
+		# Offset is the position value, which is usually set automatically by parent. 
+		# You may want to remove these in cases where setting exact position is required.
+		"offset_top",
+		"offset_bottom",
+		"offset_left",
+		"offset_right",
+	]
 	if node is Control:
 		if (node.get_parent() is Container) or node == root:
 			ignored_properties += [
@@ -67,12 +79,10 @@ func _process_node(node: Node, root: Node) -> Dictionary:
 		var current_value = node.get(prop.name)
 		if current_value != default_value:
 			var set_code := _get_property_set_code(node, prop.name, current_value)
-			# Lets us skip some redundant properties: like offset. This is a bad way to do this, but I don't care.
-			if (set_code.contains("SkipProperty") == false):
-				if var_name == "":
-					_lines.append(str(set_code, ";"))
-				else:
-					_lines.append(str(var_name, "->", set_code, ";"))
+			if var_name == "":
+				_lines.append(str(set_code, ";"))
+			else:
+				_lines.append(str(var_name, "->", set_code, ";"))
 
 	default_instance.free()
 
@@ -112,6 +122,9 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 			"margin_bottom":
 				return str("set_margin(MARGIN_BOTTOM, ", value_code, " * EDSCALE)")
 
+			"anchors_preset":
+				return str("set_anchors_preset(", _get_anchor_flags_code(value), ")")
+
 			"anchor_left":
 				return str("set_anchor(MARGIN_LEFT, ", value_code, ")")
 			"anchor_right":
@@ -125,16 +138,41 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 				return str("set_v_size_flags(", _get_size_flags_code(value), ")")
 			"size_flags_horizontal":
 				return str("set_h_size_flags(", _get_size_flags_code(value), ")")
+			"size_flags_stretch_ratio":
+				return str("set_stretch_ratio(",value, ")")
+	
+	if obj is CheckButton:
+		match property_name:
+			"button_pressed":
+				return str("set_pressed(",value,")")
 	
 	if obj is TextureRect:
 		match property_name:
 			"stretch_mode":
 				return str("set_stretch_mode(", _texture_rect_stretch_mode_codes[value], ")")
+			"expand_mode":
+				return str("set_expand_mode(", _texture_rect_expand_mode_codes[value], ")")
 	
 	if obj is BoxContainer:
 		match property_name:
 			"alignment":
 				return str("set_alignment(", _box_container_alignment_codes[value], ")")
+				
+	if obj is SpinBox:
+		match property_name:
+			"alignment":
+				return str("set_horizontal_alignment(", _label_align_codes[value], ")")
+			"rounded":
+				return str("set_use_rounded_values(",value,")")
+			"min_value":
+				return str("set_min(",value,")")	# why the fuck? ~Ekorn
+			"max_value":
+				return str("set_max(",value,")")
+	
+	if obj is TextEdit:
+		match property_name:
+			"placeholder_text":
+				return str("set_placeholder(",value, ")")
 	
 	if obj is Label:
 		match property_name:
@@ -142,9 +180,6 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 				return str("set_horizontal_alignment(", _label_align_codes[value], ")")
 			"vertical_alignment":
 				return str("set_vertical_alignment", _label_valign_codes[value], ")")
-	# Skip offset properties since those are usually set by the parent.
-	if offset_properties.has(property_name):
-		return "SkipProperty"
 	
 	# Assume regular setter
 	return str("set_", property_name, "(", value_code, ")")
@@ -163,13 +198,13 @@ static func _value_to_code(v) -> String:
 		TYPE_COLOR:
 			return str("Color(", v.r, ", ", v.g, ", ", v.b, ", ", v.a, ")")
 		TYPE_STRING:
-			return str("\"", v, "\"")
-			#return str("TTR(\"", v, "\")")		I don't really need translation, but you can put it back if you like. ~Ekorn
+			#return str("\"", v, "\"") 	# You can swap these comments in case you don't need translation.
+			return str("TTR(\"", v, "\")")		
 		TYPE_OBJECT:
 			if v is Resource:
-				return "nullptr /* TODO resource here */"
+				return "nullptr"
 			else:
-				return "nullptr /* TODO reference here */"
+				return "nullptr"
 		_:
 			return str(v)
 
@@ -199,7 +234,7 @@ static func _has_default_node_name(node: Node) -> bool:
 static func _get_size_flags_code(sf: int) -> String:
 	match sf:
 		Control.SIZE_EXPAND:
-			return "SIZE_EXPAND"		# These should not need Control:: prefix anymore.
+			return "SIZE_EXPAND"
 		Control.SIZE_EXPAND_FILL:
 			return "SIZE_EXPAND_FILL"
 		Control.SIZE_FILL:
@@ -210,16 +245,44 @@ static func _get_size_flags_code(sf: int) -> String:
 			return "SIZE_SHRINK_END"
 		_:
 			return str(sf)
-
+			
+static func _get_anchor_flags_code(sf: int) -> String:
+	match sf:
+		Control.PRESET_TOP_LEFT:
+			return "PRESET_TOP_LEFT"	# Default for most control: you usually won't see this generated
+		Control.PRESET_TOP_RIGHT:
+			return "PRESET_TOP_RIGHT"
+		Control.PRESET_BOTTOM_LEFT:
+			return "PRESET_BOTTOM_LEFT"
+		Control.PRESET_BOTTOM_RIGHT:
+			return "PRESET_BOTTOM_RIGHT"
+		Control.PRESET_CENTER_LEFT:
+			return "PRESET_CENTER_LEFT"
+		Control.PRESET_CENTER_TOP:
+			return "PRESET_CENTER_TOP"	
+		Control.PRESET_CENTER_RIGHT:
+			return "PRESET_CENTER_RIGHT"
+		Control.PRESET_CENTER_BOTTOM:
+			return "PRESET_CENTER_BOTTOM"
+		Control.PRESET_CENTER:
+			return "PRESET_CENTER"
+		Control.PRESET_LEFT_WIDE:
+			return "PRESET_LEFT_WIDE"
+		Control.PRESET_TOP_WIDE:
+			return "PRESET_TOP_WIDE"
+		Control.PRESET_RIGHT_WIDE:
+			return "PRESET_RIGHT_WIDE"
+		Control.PRESET_BOTTOM_WIDE:
+			return "PRESET_BOTTOM_WIDE"
+		Control.PRESET_VCENTER_WIDE:
+			return "PRESET_VCENTER_WIDE"
+		Control.PRESET_HCENTER_WIDE:
+			return "PRESET_HCENTER_WIDE"
+		Control.PRESET_FULL_RECT:
+			return "PRESET_FULL_RECT"	
+		_:
+			return str(sf)
 # IF ONLY GODOT ALLOWED US TO GET ENUM NAMES AS STRINGS
-
-const offset_properties : PackedStringArray = [
-	"offset_top",
-	"offset_bottom",
-	"offset_left",
-	"offset_right",
-]
-
 const _label_align_codes = {
 	HorizontalAlignment.HORIZONTAL_ALIGNMENT_LEFT: "HORIZONTAL_ALIGNMENT_LEFT",
 	HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER: "HORIZONTAL_ALIGNMENT_CENTER",
@@ -248,4 +311,12 @@ const _texture_rect_stretch_mode_codes = {
 	TextureRect.STRETCH_KEEP_ASPECT: "TextureRect::STRETCH_KEEP_ASPECT",
 	TextureRect.STRETCH_KEEP_ASPECT_CENTERED: "TextureRect::STRETCH_KEEP_ASPECT_CENTERED",
 	TextureRect.STRETCH_KEEP_ASPECT_COVERED: "TextureRect::STRETCH_KEEP_ASPECT_COVERED"
+}
+const _texture_rect_expand_mode_codes = {
+	TextureRect.EXPAND_KEEP_SIZE: "TextureRect::EXPAND_KEEP_SIZE",
+	TextureRect.EXPAND_IGNORE_SIZE: "TextureRect::EXPAND_IGNORE_SIZE",
+	TextureRect.EXPAND_FIT_WIDTH: "TextureRect::EXPAND_FIT_WIDTH",
+	TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL: "TextureRect::EXPAND_FIT_WIDTH_PROPORTIONAL",
+	TextureRect.EXPAND_FIT_HEIGHT: "TextureRect::EXPAND_FIT_HEIGHT",
+	TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL: "TextureRect::EXPAND_FIT_HEIGHT_PROPORTIONAL",
 }
