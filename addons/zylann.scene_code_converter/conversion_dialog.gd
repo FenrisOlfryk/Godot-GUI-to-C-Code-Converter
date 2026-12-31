@@ -3,20 +3,30 @@ extends Window
 
 const Util = preload("./util.gd")
 
-@onready var _text_edit : TextEdit = $VBoxContainer/TextEdit
+@onready var members_text_edit : TextEdit = $VBoxContainer/MemberTextEdit
+@onready var construct_text_edit : TextEdit = $VBoxContainer/ConstructTextEdit
 @onready var ok_button : Button = $VBoxContainer/HBoxContainer/Ok
-@onready var clipboard_button : Button = $VBoxContainer/HBoxContainer2/CopyToClipboard
+@onready var clipboard_construct : Button = $VBoxContainer/HBoxContainer2/CopyConstruction
+@onready var clipboard_members : Button = $VBoxContainer/HBoxContainer2/CopyMembers
 
 func _ready():
 	if Util.is_in_edited_scene(self):
 		return
 	connect("close_requested", hide)
 	ok_button.connect("pressed", hide)
-	clipboard_button.connect("pressed", _on_CopyToClipboard_pressed)
+	clipboard_construct.connect("pressed", _on_CopyConstruct_pressed)
+	clipboard_members.connect("pressed", _on_CopyMembers_pressed)
 
-func set_code(code: String):
-	_text_edit.text = code
+func set_members_code(code: String):
+	members_text_edit.text = code
 
-func _on_CopyToClipboard_pressed():
-	_text_edit.select_all()
-	DisplayServer.clipboard_set(_text_edit.text)
+func set_construct_code(code: String):
+	construct_text_edit.text = code
+
+func _on_CopyMembers_pressed():
+	members_text_edit.select_all()
+	DisplayServer.clipboard_set(members_text_edit.text)
+
+func _on_CopyConstruct_pressed():
+	construct_text_edit.select_all()
+	DisplayServer.clipboard_set(construct_text_edit.text)

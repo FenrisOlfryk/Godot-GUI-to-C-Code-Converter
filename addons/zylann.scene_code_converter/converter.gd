@@ -5,14 +5,23 @@
 var _vars = []
 var _lines = []
 
+var _lines_m = []
+
 func convert_branch(root: Node) -> String:
 	_vars.clear()
 	_lines.clear()
 	_process_node(root, root)
 	var del : String = "\n"
-	var code := del.join(PackedStringArray(_lines))		# Updated to use PackedStringArray. 
+	var code := del.join(PackedStringArray(_lines)) 
 	return code
-	
+
+func convert_branch_members(root: Node) -> String:
+	_lines_m.clear()
+	_process_node(root, root)
+	var del : String = "\n"
+	var code := del.join(PackedStringArray(_lines_m))
+	return code
+
 func _process_node(node: Node, root: Node) -> Dictionary:
 	var klass_name := node.get_class()
 	
@@ -34,7 +43,11 @@ func _process_node(node: Node, root: Node) -> Dictionary:
 	if var_name != "":
 		if not _has_default_node_name(node):
 			_lines.append(str("// ", node.name))
-		_lines.append(str(klass_name, " *", var_name, " = memnew(", klass_name, ");"))
+		if (node.is_in_group("members")):
+			_lines.append(str(var_name, " = memnew(", klass_name, ");"))	# If a member, set instead of declare
+			_lines_m.append(str(klass_name, " *", var_name, " = nullptr;"))
+		else:
+			_lines.append(str(klass_name, " *", var_name, " = memnew(", klass_name, ");"))
 	
 	# Ignore properties which are sometimes overriden by other factors
 

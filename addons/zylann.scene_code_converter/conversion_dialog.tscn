@@ -17,11 +17,29 @@ offset_right = 44.0
 [node name="HBoxContainer2" type="HBoxContainer" parent="VBoxContainer" unique_id=228999025]
 layout_mode = 2
 
-[node name="CopyToClipboard" type="Button" parent="VBoxContainer/HBoxContainer2" unique_id=1194406138]
+[node name="CopyMembers" type="Button" parent="VBoxContainer/HBoxContainer2" unique_id=1194406138]
 layout_mode = 2
-text = "Copy to clipboard"
+text = "Copy Declarations to Clipboard"
 
-[node name="TextEdit" type="TextEdit" parent="VBoxContainer" unique_id=603157437]
+[node name="CopyConstruction" type="Button" parent="VBoxContainer/HBoxContainer2" unique_id=627306997]
+layout_mode = 2
+text = "Copy Construction Code to Clipboard"
+
+[node name="Label" type="Label" parent="VBoxContainer" unique_id=1470314705]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "	Member Declarations"
+
+[node name="MemberTextEdit" type="TextEdit" parent="VBoxContainer" unique_id=1317135493]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Label2" type="Label" parent="VBoxContainer" unique_id=1680980561]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "	Construction Code"
+
+[node name="ConstructTextEdit" type="TextEdit" parent="VBoxContainer" unique_id=603157437]
 layout_mode = 2
 size_flags_vertical = 3
 

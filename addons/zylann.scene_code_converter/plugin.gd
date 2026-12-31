@@ -38,6 +38,9 @@ func _on_ConvertToEngineCode_pressed():
 	assert(node is Node)
 	
 	var converter := Converter.new()
-	var code := converter.convert_branch(node)
-	_conversion_dialog.set_code(code)
+	var members_code := converter.convert_branch_members(node)
+	var construct_code := converter.convert_branch(node)
+	
+	_conversion_dialog.set_construct_code(construct_code)
+	_conversion_dialog.set_members_code(members_code)
 	_conversion_dialog.popup_centered_ratio()
