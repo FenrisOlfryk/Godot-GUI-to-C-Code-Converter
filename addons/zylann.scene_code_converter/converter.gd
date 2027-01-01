@@ -7,20 +7,15 @@ var _lines = []
 
 var _lines_m = []
 
-func convert_branch(root: Node) -> String:
+func convert_branch(root: Node) -> Array:
 	_vars.clear()
 	_lines.clear()
-	_process_node(root, root)
-	var del : String = "\n"
-	var code := del.join(PackedStringArray(_lines)) 
-	return code
-
-func convert_branch_members(root: Node) -> String:
 	_lines_m.clear()
 	_process_node(root, root)
 	var del : String = "\n"
-	var code := del.join(PackedStringArray(_lines_m))
-	return code
+	var mems := del.join(PackedStringArray(_lines_m))
+	var code := del.join(PackedStringArray(_lines)) 
+	return [code,mems]
 
 func _process_node(node: Node, root: Node) -> Dictionary:
 	var klass_name := node.get_class()
@@ -121,8 +116,9 @@ func _process_node(node: Node, root: Node) -> Dictionary:
 
 static func _get_property_set_code(obj: Object, property_name: String, value) -> String:
 	var value_code := _value_to_code(value)
+	var _name : StringName = obj.get_class()
+	var setter : String = ClassDB.class_get_property_setter(_name, property_name)
 	
-	# We first check very specific cases for best translation (but requires specific code)
 	if obj is Control:
 		match property_name:
 			"margin_left":
@@ -133,7 +129,7 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 				return str("set_margin(MARGIN_TOP, ", value_code, " * EDSCALE)")
 			"margin_bottom":
 				return str("set_margin(MARGIN_BOTTOM, ", value_code, " * EDSCALE)")
-
+			
 			"anchors_preset":
 				return str("set_anchors_preset(", _get_anchor_flags_code(value), ")")
 
@@ -145,40 +141,45 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 				return str("set_anchor(MARGIN_TOP, ", value_code, ")")
 			"anchor_bottom":
 				return str("set_anchor(MARGIN_BOTTOM, ", value_code, ")")
-				
+			# uses bitfield
 			"size_flags_vertical":
 				return str("set_v_size_flags(", _get_size_flags_code(value), ")")
 			"size_flags_horizontal":
 				return str("set_h_size_flags(", _get_size_flags_code(value), ")")
+	# Setters that use an enum require special attention since we cannot automatically discern if a property is an enum.
+	# We can, however, check if the property is an integer. Enums are just integers: we can skip the search for non-integers
+	if (ClassDB.class_get_property(obj, property_name) is int == false):
+		return str(setter, "(", value_code, ")")
+	var enum_name : StringName = ""
+	if (_setter_enums.has(setter)):
+		enum_name = _setter_enums[setter]
+		return str(setter,"(", _get_enum_flag_string(_name,enum_name,value,true), ")")
+	# special cases such as @GlobalScope and TextServer
+	match setter:
+		"set_horizontal_alignment":
+			return str(setter,"(", _get_global_flag_string("HorizontalAlignment",value), ")")
+		"set_vertical_alignment":
+			return str(setter,"(", _get_global_flag_string("VerticalAlignment",value), ")")
+		"set_text_alignment":
+			return str(setter,"(", _get_global_flag_string("HorizontalAlignment",value), ")")
+		"set_title_alignment":
+			return str(setter,"(", _get_global_flag_string("HorizontalAlignment",value), ")")
+		"set_icon_alignment":
+			return str(setter,"(", _get_global_flag_string("HorizontalAlignment",value), ")")
+		"set_vertical_icon_alignment":
+			return str(setter,"(", _get_global_flag_string("VerticalAlignment",value), ")")
+		"set_title_text_overrun_behavior":
+			return str(setter,"(", _get_enum_flag_string("TextServer","OverrunBehavior",value,true), ")")	
+		"set_autowrap_mode":
+			return str(setter,"(", _get_enum_flag_string("TextServer","AutowrapMode",value,true), ")")	
+		"set_text_overrun_behavior":
+			return str(setter,"(", _get_enum_flag_string("TextServer","OverrunBehavior",value,true), ")")	
+		"set_text_direction":
+			return str(setter,"(", _get_enum_flag_string(_name,"TextDirection",value,false), ")")
+		
+		_:
+			return str(setter, "(", value_code, ")")		# Either a normal int, or an unaccounted for enum or bitfield
 	
-	if obj is TextureRect:
-		match property_name:
-			"stretch_mode":
-				return str("set_stretch_mode(", _texture_rect_stretch_mode_codes[value], ")")
-			"expand_mode":
-				return str("set_expand_mode(", _texture_rect_expand_mode_codes[value], ")")
-	
-	if obj is BoxContainer:
-		match property_name:
-			"alignment":
-				return str("set_alignment(", _box_container_alignment_codes[value], ")")
-				
-	if obj is SpinBox:
-		match property_name:
-			"alignment":
-				return str("set_horizontal_alignment(", _label_align_codes[value], ")")
-	
-	if obj is Label:
-		match property_name:
-			"horizontal_alignment":
-				return str("set_horizontal_alignment(", _label_align_codes[value], ")")
-			"vertical_alignment":
-				return str("set_vertical_alignment", _label_valign_codes[value], ")")
-	
-	# Assume regular setter
-	var setter : String = ClassDB.class_get_property_setter(obj.get_class(), property_name)
-	return str(setter, "(", value, ")")
-
 static func _value_to_code(v) -> String:
 	match(typeof(v)):
 		TYPE_BOOL:
@@ -188,8 +189,16 @@ static func _value_to_code(v) -> String:
 				return "false"
 		TYPE_VECTOR2:
 			return str("Vector2(", v.x, ", ", v.y, ")")
+		TYPE_VECTOR2I:
+			return str("Vector2i(", v.x, ", ", v.y, ")")
 		TYPE_VECTOR3:
 			return str("Vector3(", v.x, ", ", v.y, ", ", v.z, ")")
+		TYPE_VECTOR3I:
+			return str("Vector3i(", v.x, ", ", v.y, ", ", v.z, ")")
+		TYPE_VECTOR4:
+			return str("Vector4(", v.x, ", ", v.y, ", ", v.z, ", ", v.w, ")")
+		TYPE_VECTOR4I:
+			return str("Vector4i(", v.x, ", ", v.y, ", ", v.z, ", ", v.w, ")")
 		TYPE_COLOR:
 			return str("Color(", v.r, ", ", v.g, ", ", v.b, ", ", v.a, ")")
 		TYPE_STRING:
@@ -225,6 +234,24 @@ static func _has_default_node_name(node: Node) -> bool:
 		if node.name == str(cname, i):
 			return true
 	return false
+
+static func _get_enum_flag_string(klass_name: StringName, enum_name: StringName, flag: int, append_class: bool) -> String:
+	var constants : PackedStringArray = ClassDB.class_get_enum_constants(klass_name,enum_name)
+	var return_string = constants[flag]
+	if (append_class):
+		return str(klass_name,"::",return_string)
+	else:
+		return return_string
+		
+# This exists for cleanliness.
+static func _get_global_flag_string(enum_name: StringName, flag: int) -> String:
+	match enum_name:
+		"HorizontalAlignment":
+			return _h_align_codes[flag]
+		"VerticalAlignment":
+			return _v_align_codes[flag]
+		_:
+			return ""
 
 static func _get_size_flags_code(sf: int) -> String:
 	match sf:
@@ -277,41 +304,38 @@ static func _get_anchor_flags_code(sf: int) -> String:
 			return "PRESET_FULL_RECT"	
 		_:
 			return str(sf)
-# IF ONLY GODOT ALLOWED US TO GET ENUM NAMES AS STRINGS
-const _label_align_codes = {
+
+const _setter_enums = {
+	"set_title_position":"TitlePosition",
+	"set_alignment":"AlignmentMode",		# This works for multiple container nodes
+	"set_stretch_mode":"StretchMode",
+	"set_expand_mode":"ExpandMode",
+	"set_select_mode":"SelectMode",
+	"set_icon_mode":"IconMode",
+	"set_virtual_keyboard_type":"VirtualKeyboardType",
+	"set_h_axis_stretch_mode":"AxisStretchMode",
+	"set_v_axis_stretch_mode":"AxisStretchMode",
+	"set_tab_alignment":"AlignmentMode",
+	"set_tab_sizing":"SizingMode",
+	"set_tab_close_display_policy":"CloseButtonDisplayPolicy",
+	"set_dragger_visibility":"DraggerVisibility",
+	"set_horizontal_scroll_mode":"ScrollMode",
+	"set_vertical_scroll_mode":"ScrollMode",
+	"set_scroll_hint_mode":"ScrollHintMode",
+	"set_underline_mode":"UnderlineMode",
+	"set_action_mode":"ActionMode",
+}
+			
+const _h_align_codes = {
 	HorizontalAlignment.HORIZONTAL_ALIGNMENT_LEFT: "HORIZONTAL_ALIGNMENT_LEFT",
 	HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER: "HORIZONTAL_ALIGNMENT_CENTER",
 	HorizontalAlignment.HORIZONTAL_ALIGNMENT_RIGHT: "HORIZONTAL_ALIGNMENT_RIGHT",
 	HorizontalAlignment.HORIZONTAL_ALIGNMENT_FILL: "HORIZONTAL_ALIGNMENT_FILL"
 }
 
-const _label_valign_codes = {
+const _v_align_codes = {
 	VerticalAlignment.VERTICAL_ALIGNMENT_TOP: "VERTICAL_ALIGNMENT_TOP",
 	VerticalAlignment.VERTICAL_ALIGNMENT_CENTER: "VERTICAL_ALIGNMENT_CENTER",
 	VerticalAlignment.VERTICAL_ALIGNMENT_BOTTOM: "VERTICAL_ALIGNMENT_BOTTOM",
 	VerticalAlignment.VERTICAL_ALIGNMENT_FILL: "VERTICAL_ALIGNMENT_FILL"
-}
-
-const _box_container_alignment_codes = {
-	BoxContainer.ALIGNMENT_BEGIN: "ALIGNMENT_BEGIN",
-	BoxContainer.ALIGNMENT_CENTER: "ALIGNMENT_CENTER",
-	BoxContainer.ALIGNMENT_END: "ALIGNMENT_END",
-}
-
-const _texture_rect_stretch_mode_codes = {
-	TextureRect.STRETCH_SCALE: "TextureRect::STRETCH_SCALE",
-	TextureRect.STRETCH_TILE: "TextureRect::STRETCH_TILE",
-	TextureRect.STRETCH_KEEP: "TextureRect::STRETCH_KEEP",
-	TextureRect.STRETCH_KEEP_CENTERED: "TextureRect::STRETCH_KEEP_CENTERED",
-	TextureRect.STRETCH_KEEP_ASPECT: "TextureRect::STRETCH_KEEP_ASPECT",
-	TextureRect.STRETCH_KEEP_ASPECT_CENTERED: "TextureRect::STRETCH_KEEP_ASPECT_CENTERED",
-	TextureRect.STRETCH_KEEP_ASPECT_COVERED: "TextureRect::STRETCH_KEEP_ASPECT_COVERED"
-}
-const _texture_rect_expand_mode_codes = {
-	TextureRect.EXPAND_KEEP_SIZE: "TextureRect::EXPAND_KEEP_SIZE",
-	TextureRect.EXPAND_IGNORE_SIZE: "TextureRect::EXPAND_IGNORE_SIZE",
-	TextureRect.EXPAND_FIT_WIDTH: "TextureRect::EXPAND_FIT_WIDTH",
-	TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL: "TextureRect::EXPAND_FIT_WIDTH_PROPORTIONAL",
-	TextureRect.EXPAND_FIT_HEIGHT: "TextureRect::EXPAND_FIT_HEIGHT",
-	TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL: "TextureRect::EXPAND_FIT_HEIGHT_PROPORTIONAL",
 }

@@ -19,7 +19,6 @@ func _enter_tree():
 	_conversion_dialog = ConversionDialogScene.instantiate()
 	base_control.add_child(_conversion_dialog)
 
-
 func _exit_tree():
 	_convert_button.queue_free()
 	_convert_button = null
@@ -38,8 +37,9 @@ func _on_ConvertToEngineCode_pressed():
 	assert(node is Node)
 	
 	var converter := Converter.new()
-	var members_code := converter.convert_branch_members(node)
-	var construct_code := converter.convert_branch(node)
+	var output = converter.convert_branch(node)
+	var construct_code = output[0]
+	var members_code = output[1]
 	
 	_conversion_dialog.set_construct_code(construct_code)
 	_conversion_dialog.set_members_code(members_code)
