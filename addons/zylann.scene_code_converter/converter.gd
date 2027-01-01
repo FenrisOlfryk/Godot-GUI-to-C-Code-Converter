@@ -123,7 +123,6 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 	var value_code := _value_to_code(value)
 	
 	# We first check very specific cases for best translation (but requires specific code)
-	
 	if obj is Control:
 		match property_name:
 			"margin_left":
@@ -151,13 +150,6 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 				return str("set_v_size_flags(", _get_size_flags_code(value), ")")
 			"size_flags_horizontal":
 				return str("set_h_size_flags(", _get_size_flags_code(value), ")")
-			"size_flags_stretch_ratio":
-				return str("set_stretch_ratio(",value, ")")
-	
-	if obj is CheckButton:
-		match property_name:
-			"button_pressed":
-				return str("set_pressed(",value,")")
 	
 	if obj is TextureRect:
 		match property_name:
@@ -175,17 +167,6 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 		match property_name:
 			"alignment":
 				return str("set_horizontal_alignment(", _label_align_codes[value], ")")
-			"rounded":
-				return str("set_use_rounded_values(",value,")")
-			"min_value":
-				return str("set_min(",value,")")	# why the fuck? ~Ekorn
-			"max_value":
-				return str("set_max(",value,")")
-	
-	if obj is TextEdit:
-		match property_name:
-			"placeholder_text":
-				return str("set_placeholder(",value, ")")
 	
 	if obj is Label:
 		match property_name:
@@ -195,7 +176,8 @@ static func _get_property_set_code(obj: Object, property_name: String, value) ->
 				return str("set_vertical_alignment", _label_valign_codes[value], ")")
 	
 	# Assume regular setter
-	return str("set_", property_name, "(", value_code, ")")
+	var setter : String = ClassDB.class_get_property_setter(obj.get_class(), property_name)
+	return str(setter, "(", value, ")")
 
 static func _value_to_code(v) -> String:
 	match(typeof(v)):
